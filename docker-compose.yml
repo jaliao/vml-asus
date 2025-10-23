@@ -1,0 +1,142 @@
+name: "${PROJECT_NAME}"
+
+networks:
+  nginx-proxy:
+    name: nginx-proxy
+    external: false   # 若主機已存在全域網路，改成 true
+  internal:
+    internal: true
+
+volumes:
+  dbdata:
+  opensearchdata:
+  rediscache:
+
+services:
+  # 可選：若主機尚未跑全域的反向代理，保留這兩個
+  nginx-proxy:
+    image: jwilder/nginx-proxy:latest
+    container_name: ${PROJECT_NAME}_nginx-proxy
+    ports:
+      - "80:80"
+      - "443:443"
+    networks:
+      - nginx-proxy
+    volumes:
+      - /var/run/docker.sock:/tmp/docker.sock:ro
+      - ./proxy/certs:/etc/nginx/certs:rw
+      - ./proxy/vhost.d:/etc/nginx/vhost.d
+      - ./proxy/html:/usr/share/nginx/html
+    environment:
+      ENABLE_IPV6: "true"
+    restart: unless-stopped
+
+  acme-companion:
+    image: nginxproxy/acme-companion:latest
+    container_name: ${PROJECT_NAME}_acme
+    depends_on:
+      - nginx-proxy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./proxy/certs:/etc/nginx/certs:rw
+      - ./proxy/vhost.d:/etc/nginx/vhost.d
+      - ./proxy/html:/usr/share/nginx/html
+      - ./proxy/acme:/etc/acme.sh
+    environment:
+      DEFAULT_EMAIL: ${LETSENCRYPT_EMAIL}
+    networks:
+      - nginx-proxy
+    restart: unless-stopped
+
+  mysql:
+    image: ${MYSQL_IMAGE}
+    container_name: ${PROJECT_NAME}_mysql
+    command: ["--default-authentication-plugin=mysql_native_password","--mysql-native-password=ON","--character-set-server=utf8mb4","--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - dbdata:/var/lib/mysql
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD","mysqladmin","ping","-h","127.0.0.1","-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: ${REDIS_IMAGE}
+    container_name: ${PROJECT_NAME}_redis
+    command: ["redis-server","--appendonly","yes"]
+    volumes:
+      - rediscache:/data
+    networks:
+      - internal
+    restart: unless-stopped
+
+  opensearch:
+    image: ${OPENSEARCH_IMAGE}
+    container_name: ${PROJECT_NAME}_opensearch
+    environment:
+      - discovery.type=single-node
+      - bootstrap.memory_lock=true
+      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m
+      - plugins.security.disabled=true
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - opensearchdata:/usr/share/opensearch/data
+    networks:
+      - internal
+    ports:
+      - "9200:9200" # 若要本機測試 REST
+    restart: unless-stopped
+
+  php:
+    image: ${PHP_IMAGE}
+    container_name: ${PROJECT_NAME}_php
+    working_dir: /var/www/html
+    user: "1000:1000"   # 依你的主機使用者調整
+    volumes:
+      - ${APP_PATH}:/var/www/html
+    environment:
+      MAGE_MODE: developer
+      COMPOSER_MEMORY_LIMIT: -1
+    depends_on:
+      - mysql
+      - redis
+      - opensearch
+    networks:
+      - internal
+      - nginx-proxy
+    restart: unless-stopped
+
+  nginx:
+    image: ${NGINX_IMAGE}
+    container_name: ${PROJECT_NAME}_nginx
+    depends_on:
+      - php
+    volumes:
+      - ${APP_PATH}:/var/www/html:rw
+    environment:
+      VIRTUAL_HOST: ${APP_DOMAIN}
+      VIRTUAL_PORT: 8080
+      LETSENCRYPT_HOST: ${APP_DOMAIN}
+      LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL}
+      # 若不簽證書（本機/內網），可用下列技巧讓 acme 跳過
+      # 詳解：設定 DISABLE_LE=true 時，不會傳遞 LETSENCRYPT_* 給 nginx
+    networks:
+      - nginx-proxy
+      - internal
+    expose:
+      - "8080"
+    restart: unless-stopped
+    labels:
+      # 依 DISABLE_LE 控制是否交由 acme 簽證
+      com.github.jrcs.letsencrypt_nginx_proxy_companion.nginx_proxy: "true"
