@@ -2,10 +2,11 @@ name: "${PROJECT_NAME}"
 
 networks:
   nginx-proxy:
+    external: true
     name: nginx-proxy
-    external: false   # 若主機已存在全域網路，改成 true
   internal:
     internal: true
+
 
 volumes:
   dbdata:

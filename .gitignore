@@ -1,0 +1,99 @@
+# ==============================================
+# Blockcode Magento 2.4.7-p3 Project
+# .gitignore (Optimized for Docker + src/)
+# ==============================================
+
+# OS / IDE / Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*.bak
+*.old
+*.tmp
+*.log
+
+# Composer (root & src)
+# (鎖定依賴，建議提交 composer.lock，因此不忽略)
+/vendor/
+/src/vendor/
+/src/auth.json
+
+# Magento generated files
+/src/generated/
+/src/var/*
+!/src/var/.htaccess
+!/src/var/.user.ini
+/src/pub/static/*
+!/src/pub/static/.htaccess
+/src/pub/media/catalog/product/cache/
+/src/pub/media/tmp/
+/src/pub/media/import/
+/src/pub/media/wysiwyg/tmp/
+/src/pub/media/wysiwyg/.thumbs/
+/src/pub/media/.thumbs/
+/src/pub/media/downloadable/tmp/
+/src/pub/media/customer/tmp/
+/src/pub/media/attribute/tmp/
+/src/pub/media/catalog/product/.thumbs/
+/src/pub/media/catalog/product/.cache/
+/src/pub/media/tmp/*
+!/src/pub/media/.htaccess
+
+# Magento configuration
+/src/app/etc/env.php
+# /src/app/etc/config.php  ← 不忽略（建議提交）
+
+# Cache / Logs / Sessions
+/src/var/cache/
+/src/var/page_cache/
+/src/var/session/
+/src/var/view_preprocessed/
+/src/var/composer_home/
+/src/var/log/
+/src/var/report/
+/src/var/tmp/
+/src/var/importexport/
+/src/var/import_history/
+
+# Node / Frontend (if used)
+/src/node_modules/
+/src/package-lock.json
+/src/yarn.lock
+/src/pnpm-lock.yaml
+/src/.npm/
+/src/.env
+/src/.env.local
+/src/.env.*.local
+
+# Docker / Deployment
+/docker-compose.override.yml
+/docker/
+/tmp/
+/logs/
+/backups/
+/.env
+
+# Proxy / Infrastructure
+/proxy/certs/
+/proxy/logs/
+/proxy/conf.d/*.bak
+/proxy/conf.d/*.old
+/proxy/temp/
+/proxy/.env
+/proxy/docker-compose.override.yml
+
+# Build & Archive files
+*.zip
+*.tar
+*.tar.gz
+*.gz
+*.tgz
+
+# Custom additions
+/src/pub/media/custom/tmp/
+/src/pub/media/importexport/
+/src/pub/media/export/
+/src/var/backups/
